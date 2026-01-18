@@ -33,7 +33,29 @@ class _NewLeadScreenState extends ConsumerState<NewLeadScreen> {
   }
 
   Future<void> _generateQuoteDescription() async {
-    if (_descriptionController.text.isEmpty) return;
+    if (_descriptionController.text.isEmpty) {
+      if (context.mounted) {
+        showDialog(
+          context: context,
+          builder: (context) {
+            return AlertDialog(
+              title: Text('Hey, wait!'),
+              content: Text(
+                'You need to supply some description content first, before the AI can attempt to complete the assessment.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => context.pop(),
+                  child: Text('Alright'),
+                ),
+              ],
+            );
+          },
+        );
+        return;
+      }
+    }
+
     setState(() => _isGenerating = true);
 
     // Simulate OpenAI delay
