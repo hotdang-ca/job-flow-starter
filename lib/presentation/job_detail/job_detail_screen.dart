@@ -147,8 +147,7 @@ class JobDetailScreen extends ConsumerWidget {
           ElevatedButton.icon(
             icon: const Icon(Icons.check_circle),
             label: const Text('Approve & Schedule'),
-            onPressed: () =>
-                _updateStatus(ref, job, 'scheduled'), // Shortcut for demo
+            onPressed: () => _showScheduleDialog(context, ref, job),
           ),
         if (job.status == 'quoted')
           OutlinedButton(
@@ -220,6 +219,69 @@ class JobDetailScreen extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _showScheduleDialog(
+    BuildContext context,
+    WidgetRef ref,
+    Job job,
+  ) async {
+    final DateTime? pickedDate = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now().add(const Duration(days: 1)),
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (pickedDate == null) return;
+
+    if (!context.mounted) return;
+    final TimeOfDay? pickedTime = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (pickedTime == null) return;
+
+    if (!context.mounted) return;
+    final String? pickedTech = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Select Technician'),
+        children: ['You', 'Crew 1', 'Crew 2']
+            .map(
+              (tech) => SimpleDialogOption(
+                onPressed: () => context.pop(tech),
+                child: Text(tech),
+              ),
+            )
+            .toList(),
+      ),
+    );
+    if (pickedTech == null) return;
+    if (!context.mounted) return;
+
+    final schedule = JobSchedule(
+      date: pickedDate,
+      time: pickedTime.format(context),
+      tech: pickedTech,
+    );
+
+    final updatedJob = job.copyWith(status: 'scheduled', schedule: schedule);
+
+    ref.read(jobRepositoryProvider).saveJob(updatedJob);
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Job Scheduled for ${DateFormat.yMMMd().format(pickedDate)} at ${pickedTime.format(context)}',
+          ),
+        ),
+      );
+      context
+          .pop(); // Go back to dashboard or stay? Usually stay or go to schedule.
+      // User flow: Approve -> Schedule -> Dialog Done.
+      // Let's stay on the page so they see it updated (Riverpod streams updates).
+    }
   }
 
   void _updateStatus(WidgetRef ref, Job job, String status) {
